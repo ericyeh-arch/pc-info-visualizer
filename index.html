@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電腦資訊盤點</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1c2330;--muted:#667085;--line:#e3e7ee;--accent:#2563eb;--accent2:#7c3aed;--warn:#d97706;--bad:#dc2626;--ok:#16a34a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141c;--card:#171e29;--text:#e8ecf3;--muted:#98a2b3;--line:#273142;--accent:#60a5fa;--accent2:#a78bfa;--warn:#fbbf24;--bad:#f87171;--ok:#4ade80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.6rem;margin:0}
+h2{font-size:1.05rem;margin:28px 0 10px}
+.sub{color:var(--muted);margin:2px 0 18px}
+button,.btn{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=search]{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-width:240px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;background:var(--card);color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+.drop b{color:var(--text)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .k{color:var(--muted);font-size:.8rem}
+.card .v{font-size:1.5rem;font-weight:700}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.chart h3{margin:0 0 8px;font-size:.9rem;color:var(--muted);font-weight:500}
+.bar{display:grid;grid-template-columns:minmax(80px,40%) 1fr 28px;gap:8px;align-items:center;font-size:.85rem;margin:4px 0}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .t{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.bar .c{text-align:right;color:var(--muted)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{cursor:pointer;color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--card);user-select:none}
+th.s::after{content:" ▲"}th.s.d::after{content:" ▼"}
+tbody tr{cursor:pointer}tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.tag{display:inline-block;border-radius:999px;padding:0 8px;font-size:.78rem;border:1px solid var(--line)}
+.tag.warn{color:var(--warn);border-color:var(--warn)}.tag.bad{color:var(--bad);border-color:var(--bad)}.tag.ok{color:var(--ok);border-color:var(--ok)}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);width:min(900px,94vw);max-height:90vh;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.db{padding:6px 18px 18px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:6px 0}
+.kv .k{color:var(--muted)}
+.kv div{word-break:break-word}
+.mono{font-family:Consolas,monospace}
+.note{color:var(--muted);font-size:.82rem;margin-top:24px}
+.err{color:var(--bad);font-size:.85rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>電腦資訊盤點</h1>
+<p class="sub">每台電腦執行一次蒐集腳本 → 把產生的 JSON 拖進來 → 一次看全部。<b>資料只在你的瀏覽器處理，不會上傳。</b></p>
+
+<div class="drop" id="drop">
+  <div><b>把 *_inventory.json 拖到這裡</b>（可一次多個），或</div>
+  <div class="row" style="justify-content:center">
+    <button class="primary" id="pick">選擇檔案</button>
+    <button id="sample">載入範例資料</button>
+    <a class="btn" href="inventory.bat" download>下載蒐集腳本 inventory.bat</a>
+  </div>
+  <div class="err" id="err"></div>
+</div>
+<input type="file" id="file" accept=".json,application/json" multiple hidden>
+
+<section id="dash" hidden>
+  <h2>總覽</h2>
+  <div class="stats" id="stats"></div>
+  <h2>分布</h2>
+  <div class="charts" id="charts"></div>
+  <h2>電腦清單</h2>
+  <div class="row" style="margin:0 0 10px">
+    <input type="search" id="q" placeholder="搜尋：電腦名稱、型號、序號、IP、軟體…">
+    <button id="csv">匯出 CSV</button>
+    <button id="clear">清除全部</button>
+    <span class="sub" style="margin:0" id="cnt"></span>
+  </div>
+  <div class="tw"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+</section>
+
+<p class="note">說明：腳本只讀取系統資訊，不修改任何設定；JSON 內含序號、IP、MAC 與已安裝軟體，屬內部資料，請勿放到公開位置。硬碟剩餘空間低於 15% 會標示警告。</p>
+</main>
+
+<dialog id="dlg"><div class="dh"><b id="dt"></b><button id="dx">關閉</button></div><div class="db" id="dbody"></div></dialog>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var data=[]; // 每台電腦一筆
+var sortKey="hostname",sortDir=1;
+
+var COLS=[
+ ["hostname","電腦名稱",function(d){return d.hostname}],
+ ["maker","品牌 / 型號",function(d){return (d.manufacturer||"")+" "+(d.model||"")}],
+ ["cpu","處理器",function(d){return d.cpu&&d.cpu.name||""}],
+ ["ram","記憶體",function(d){return d.ramGB||0},function(v){return v+" GB"}],
+ ["free","C: 剩餘",function(d){return minFreePct(d)}],
+ ["os","作業系統",function(d){return d.os&&d.os.name||""}],
+ ["build","版本",function(d){return d.os&&d.os.build||""}],
+ ["boot","上次開機",function(d){return d.os&&d.os.lastBoot||""},function(v){return v?v.replace("T"," ").slice(0,16):""}],
+ ["col","盤點時間",function(d){return d.collectedAt||""},function(v){return v?v.replace("T"," ").slice(0,16):""}]
+];
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function arr(x){return Array.isArray(x)?x:(x==null?[]:[x])}
+function minFreePct(d){var v=arr(d.volumes).filter(function(x){return x.sizeGB>0});if(!v.length)return null;return Math.round(Math.min.apply(null,v.map(function(x){return x.freeGB/x.sizeGB*100})))}
+function ips(d){return arr(d.network).reduce(function(a,n){return a.concat(arr(n.ipv4))},[])}
+function valid(o){return o&&typeof o==="object"&&o.hostname}
+
+function add(o){
+  if(!valid(o))throw new Error("不是有效的盤點檔");
+  var key=(o.hostname+"|"+(o.serial||"")).toLowerCase();
+  o.__key=key;
+  var i=data.findIndex(function(x){return x.__key===key});
+  if(i>=0){ if((o.collectedAt||"")>=(data[i].collectedAt||""))data[i]=o; } else data.push(o);
+}
+
+function readFiles(files){
+  $("err").textContent="";
+  var errs=[],n=files.length,done=0;
+  Array.prototype.forEach.call(files,function(f){
+    var r=new FileReader();
+    r.onload=function(){
+      try{var j=JSON.parse(String(r.result).replace(/^\uFEFF/,""));arr(j).forEach(add)}catch(e){errs.push(f.name+"："+e.message)}
+      if(++done===n){$("err").textContent=errs.join("；");render()}
+    };
+    r.onerror=function(){errs.push(f.name+"：讀取失敗");if(++done===n){$("err").textContent=errs.join("；");render()}};
+    r.readAsText(f,"utf-8");
+  });
+}
+
+function bars(title,map){
+  var ks=Object.keys(map).sort(function(a,b){return map[b]-map[a]}).slice(0,8),max=Math.max.apply(null,ks.map(function(k){return map[k]}).concat([1]));
+  return '<div class="card chart"><h3>'+esc(title)+'</h3>'+ks.map(function(k){return '<div class="bar"><span class="n" title="'+esc(k)+'">'+esc(k)+'</span><span class="t"><i style="width:'+(map[k]/max*100)+'%"></i></span><span class="c">'+map[k]+'</span></div>'}).join("")+'</div>';
+}
+function tally(fn){var m={};data.forEach(function(d){var k=fn(d)||"未知";m[k]=(m[k]||0)+1});return m}
+
+function render(){
+  $("dash").hidden=!data.length;
+  if(!data.length)return;
+  var totalRam=data.reduce(function(a,d){return a+(d.ramGB||0)},0);
+  var low=data.filter(function(d){var p=minFreePct(d);return p!=null&&p<15}).length;
+  var old=data.filter(function(d){return d.os&&d.os.lastBoot&&(Date.now()-new Date(d.os.lastBoot))>30*864e5}).length;
+  $("stats").innerHTML=[["電腦數量",data.length],["記憶體總量",totalRam+" GB"],["平均記憶體",(totalRam/data.length).toFixed(1)+" GB"],["硬碟空間不足 (<15%)",low],["超過 30 天未重開機",old]].map(function(s){return '<div class="card"><div class="k">'+s[0]+'</div><div class="v">'+s[1]+'</div></div>'}).join("");
+  $("charts").innerHTML=
+    bars("記憶體容量 (GB)",tally(function(d){return d.ramGB+" GB"}))+
+    bars("作業系統",tally(function(d){return d.os&&d.os.name&&d.os.name.replace(/^Microsoft /,"")}))+
+    bars("品牌",tally(function(d){return d.manufacturer}))+
+    bars("處理器",tally(function(d){return d.cpu&&d.cpu.name&&d.cpu.name.replace(/\(R\)|\(TM\)|CPU|@.*$/g,"").replace(/\s+/g," ").trim()}));
+  renderTable();
+}
+
+function rows(){
+  var q=$("q").value.trim().toLowerCase();
+  var list=data.filter(function(d){
+    if(!q)return true;
+    var hay=[d.hostname,d.manufacturer,d.model,d.serial,d.currentUser,d.cpu&&d.cpu.name,d.os&&d.os.name,ips(d).join(" "),arr(d.software).map(function(s){return s.name}).join(" ")].join(" ").toLowerCase();
+    return hay.indexOf(q)>=0;
+  });
+  var col=COLS.filter(function(c){return c[0]===sortKey})[0]||COLS[0];
+  list.sort(function(a,b){var x=col[2](a),y=col[2](b);return (x>y?1:x<y?-1:0)*sortDir});
+  return list;
+}
+
+function renderTable(){
+  $("tbl").tHead.innerHTML="<tr>"+COLS.map(function(c){return '<th data-k="'+c[0]+'" class="'+(c[0]===sortKey?"s"+(sortDir<0?" d":""):"")+'">'+c[1]+"</th>"}).join("")+"</tr>";
+  var list=rows();
+  $("cnt").textContent="顯示 "+list.length+" / "+data.length+" 台";
+  $("tbl").tBodies[0].innerHTML=list.length?list.map(function(d){
+    return '<tr data-k="'+esc(d.__key)+'">'+COLS.map(function(c){
+      var v=c[2](d);
+      if(c[0]==="free"){return '<td>'+(v==null?"-":'<span class="tag '+(v<15?"bad":v<30?"warn":"ok")+'">'+v+'%</span>')+'</td>'}
+      return '<td>'+esc(c[3]?c[3](v):v)+'</td>';
+    }).join("")+"</tr>";
+  }).join(""):'<tr><td colspan="'+COLS.length+'" class="empty">沒有符合的結果</td></tr>';
+}
+
+function kv(k,v){return '<div class="k">'+esc(k)+'</div><div>'+(v==null||v===""?"-":v)+'</div>'}
+function showDetail(key){
+  var d=data.filter(function(x){return x.__key===key})[0];if(!d)return;
+  $("dt").textContent=d.hostname;
+  var os=d.os||{},cpu=d.cpu||{};
+  var h='<h2>基本資料</h2><div class="kv">'+
+    kv("品牌 / 型號",esc((d.manufacturer||"")+" "+(d.model||"")))+kv("序號",'<span class="mono">'+esc(d.serial)+'</span>')+kv("BIOS",esc(d.biosVersion))+
+    kv("網域 / 使用者",esc((d.domain||"")+"  ·  "+(d.currentUser||"")))+kv("處理器",esc(cpu.name)+" ("+esc(cpu.cores)+" 核 / "+esc(cpu.threads)+" 執行緒)")+
+    kv("記憶體",esc(d.ramGB)+" GB　"+arr(d.ramModules).map(function(m){return '<span class="tag">'+esc(m.capacityGB)+'GB '+esc(m.speedMHz)+'MHz</span>'}).join(" "))+
+    kv("作業系統",esc(os.name)+" "+esc(os.version)+" ("+esc(os.arch)+")")+kv("安裝日期",esc((os.installDate||"").slice(0,10)))+kv("上次開機",esc((os.lastBoot||"").replace("T"," ")))+kv("盤點時間",esc((d.collectedAt||"").replace("T"," ")))+'</div>';
+  h+='<h2>儲存空間</h2><div class="kv">'+arr(d.volumes).map(function(v){var p=v.sizeGB?Math.round(v.freeGB/v.sizeGB*100):0;return kv(v.drive+" "+(v.label||""),esc(v.freeGB)+" GB 可用 / "+esc(v.sizeGB)+" GB　<span class=\"tag "+(p<15?"bad":p<30?"warn":"ok")+"\">"+p+"%</span>")}).join("")+
+    arr(d.physicalDisks).map(function(p){return kv("實體硬碟",esc(p.model)+" · "+esc(p.sizeGB)+" GB · "+esc(p.type)+" · "+esc(p.health))}).join("")+'</div>';
+  h+='<h2>顯示卡</h2><div class="kv">'+arr(d.gpus).map(function(g){return kv(g.name,"驅動 "+esc(g.driverVersion)+(g.vramGB?" · "+esc(g.vramGB)+" GB":""))}).join("")+'</div>';
+  h+='<h2>網路</h2><div class="kv">'+arr(d.network).map(function(n){return kv(n.name,'<span class="mono">'+esc(arr(n.ipv4).join(", "))+'</span>　MAC <span class="mono">'+esc(n.mac||"-")+'</span>'+(arr(n.gateway).length?"　閘道 "+esc(arr(n.gateway).join(", ")):"")+(n.dhcp?"　<span class=\"tag\">DHCP</span>":""))}).join("")+'</div>';
+  var sw=arr(d.software);
+  h+='<h2>已安裝軟體（'+sw.length+'）</h2><input type="search" id="swq" placeholder="篩選軟體…" style="width:100%"><div class="tw" style="margin-top:8px;max-height:280px"><table><tbody id="swt"></tbody></table></div>';
+  $("dbody").innerHTML=h;
+  function drawSw(){var q=($("swq").value||"").toLowerCase();$("swt").innerHTML=sw.filter(function(s){return (s.name+" "+s.publisher).toLowerCase().indexOf(q)>=0}).map(function(s){return "<tr><td>"+esc(s.name)+"</td><td>"+esc(s.version)+"</td><td>"+esc(s.publisher)+"</td></tr>"}).join("")}
+  $("swq").oninput=drawSw;drawSw();
+  $("dlg").showModal();
+}
+
+function csvCell(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+function exportCsv(){
+  var head=["電腦名稱","品牌","型號","序號","使用者","處理器","核心","記憶體GB","硬碟總量GB","硬碟剩餘GB","C槽剩餘%","作業系統","版本","上次開機","IP","MAC","軟體數量","盤點時間"];
+  var lines=[head.map(csvCell).join(",")];
+  rows().forEach(function(d){
+    var tot=arr(d.volumes).reduce(function(a,v){return a+(v.sizeGB||0)},0),fr=arr(d.volumes).reduce(function(a,v){return a+(v.freeGB||0)},0);
+    lines.push([d.hostname,d.manufacturer,d.model,d.serial,d.currentUser,d.cpu&&d.cpu.name,d.cpu&&d.cpu.cores,d.ramGB,Math.round(tot),Math.round(fr),minFreePct(d),d.os&&d.os.name,d.os&&d.os.version,d.os&&d.os.lastBoot,ips(d).join(" "),arr(d.network).map(function(n){return n.mac}).filter(Boolean).join(" "),arr(d.software).length,d.collectedAt].map(csvCell).join(","));
+  });
+  var blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="pc-inventory.csv";document.body.appendChild(a);a.click();a.remove();
+}
+
+function sample(){
+  function mk(n,mk_,mo,cpu,ram,tot,free,os,bld,boot,sw){return {schema:1,collectedAt:"2026-12-01T09:30:00",hostname:n,domain:"WORKGROUP",currentUser:n+"\\user",manufacturer:mk_,model:mo,serial:"SAMPLE"+n.slice(-3),biosVersion:"1.0",cpu:{name:cpu,cores:8,threads:16},ramGB:ram,ramModules:[{capacityGB:ram/2,speedMHz:3200,manufacturer:"Sample"},{capacityGB:ram/2,speedMHz:3200,manufacturer:"Sample"}],os:{name:os,version:"10.0."+bld,build:bld,arch:"64-bit",installDate:"2025-03-01T10:00:00",lastBoot:boot},physicalDisks:[{model:"Sample SSD",sizeGB:tot,type:"SSD",health:"Healthy"}],volumes:[{drive:"C:",label:"",sizeGB:tot,freeGB:free}],gpus:[{name:"Intel(R) UHD Graphics",driverVersion:"31.0.1",vramGB:1}],network:[{name:"Ethernet",mac:"AA:BB:CC:00:00:0"+n.slice(-1),ipv4:["192.168.1."+(10+ +n.slice(-1))],gateway:["192.168.1.1"],dhcp:true}],software:sw};
+  }
+  var sw=[{name:"Google Chrome",version:"158.0",publisher:"Google LLC"},{name:"Microsoft 365 Apps",version:"16.0",publisher:"Microsoft"},{name:"7-Zip",version:"24.08",publisher:"Igor Pavlov"}];
+  [mk("PC-SAMPLE1","DELL","OptiPlex 7010","12th Gen Intel Core i5-12500",16,476,300,"Microsoft Windows 11 專業版","22631","2026-11-28T08:00:00",sw),
+   mk("PC-SAMPLE2","LENOVO","ThinkCentre M70","13th Gen Intel Core i5-13400",32,953,120,"Microsoft Windows 11 專業版","26100","2026-10-01T08:00:00",sw),
+   mk("PC-SAMPLE3","HP","ProDesk 400","10th Gen Intel Core i3-10100",8,238,25,"Microsoft Windows 10 專業版","19045","2026-12-01T08:00:00",sw),
+   mk("PC-SAMPLE4","DELL","OptiPlex 7010","12th Gen Intel Core i5-12500",16,476,400,"Microsoft Windows 11 專業版","22631","2026-11-30T08:00:00",sw)].forEach(add);
+  render();
+}
+
+$("pick").onclick=function(){$("file").click()};
+$("file").onchange=function(e){readFiles(e.target.files);e.target.value=""};
+$("sample").onclick=sample;
+$("clear").onclick=function(){if(confirm("確定清除目前載入的所有資料？")){data=[];render()}};
+$("csv").onclick=exportCsv;
+$("q").oninput=renderTable;
+$("dx").onclick=function(){$("dlg").close()};
+$("dlg").addEventListener("click",function(e){if(e.target===$("dlg"))$("dlg").close()});
+$("tbl").tHead.addEventListener("click",function(e){var k=e.target.getAttribute("data-k");if(!k)return;if(k===sortKey)sortDir=-sortDir;else{sortKey=k;sortDir=1}renderTable()});
+$("tbl").tBodies[0].addEventListener("click",function(e){var tr=e.target.closest("tr");if(tr&&tr.getAttribute("data-k"))showDetail(tr.getAttribute("data-k"))});
+["dragenter","dragover"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();$("drop").classList.add("over")})});
+["dragleave","drop"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();$("drop").classList.remove("over")})});
+document.addEventListener("drop",function(e){if(e.dataTransfer&&e.dataTransfer.files.length)readFiles(e.dataTransfer.files)});
+render();
+})();
+</script>
+</body>
+</html>
